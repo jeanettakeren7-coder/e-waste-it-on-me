@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-forest: #174c3c;
+  --color-forest-dark: #10372b;
+  --color-emerald-botanical: #2f805b;
+  --color-sage-canvas: #f4f8f4;
+  --color-mint-soft: #e5f2e9;
+  --color-mint-border: #dbe7de;
+  --color-ink: #20352b;
+  --color-ink-muted: #5a6c63;
+  --color-amber-gold: #efc45c;
+  --color-amber-ink: #7a5c14;
+  --color-amber-soft: #fff6dc;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-sage-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    outline-color: var(--color-emerald-botanical);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    margin-left: 0 !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .print-card {
+    box-shadow: none !important;
+    border: 1px solid #d1dbd3 !important;
+    break-inside: avoid;
+  }
+}

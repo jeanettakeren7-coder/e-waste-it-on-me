@@ -1,0 +1,405 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Global Primitives ──────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSignedInVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedInVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedInVerified() && (
+        request.auth.token.email == 'jeanettakeren7@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStr(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // ── Validation Blueprints (Anti-Update-Gap) ───────────────────
+    function isValidAdminRecord(d) {
+      return d.keys().hasAll(['uid', 'email', 'role'])
+        && d.keys().hasOnly(['uid', 'email', 'role'])
+        && isValidId(d.uid)
+        && isNonEmptyStr(d.email, 3, 150)
+        && d.role in ['SUPER_ADMIN', 'OPERATOR'];
+    }
+
+    function isValidAppMetaSeed(d) {
+      return d.keys().hasAll(['seeded', 'seeded_by', 'seeded_at'])
+        && d.keys().hasOnly(['seeded', 'seeded_by', 'seeded_at'])
+        && d.seeded is bool
+        && isNonEmptyStr(d.seeded_by, 1, 128)
+        && isNonEmptyStr(d.seeded_at, 4, 40);
+    }
+
+    function isValidMasyarakat(d) {
+      return d.keys().hasAll(['id_masyarakat', 'owner_uid', 'nama_lengkap', 'email', 'saldo_poin'])
+        && d.keys().hasOnly(['id_masyarakat', 'owner_uid', 'nama_lengkap', 'email', 'no_telepon', 'saldo_poin'])
+        && isValidId(d.id_masyarakat)
+        && isValidId(d.owner_uid)
+        && isNonEmptyStr(d.nama_lengkap, 2, 150)
+        && isNonEmptyStr(d.email, 3, 150)
+        && isOptionalStr(d, 'no_telepon', 25)
+        && d.saldo_poin is int
+        && d.saldo_poin >= 0
+        && d.saldo_poin <= 100000000;
+    }
+
+    function isValidPetugasOperator(d) {
+      return d.keys().hasAll(['id_petugas', 'nama_lengkap', 'peran', 'no_sertifikat'])
+        && d.keys().hasOnly(['id_petugas', 'nama_lengkap', 'peran', 'no_sertifikat'])
+        && isValidId(d.id_petugas)
+        && isNonEmptyStr(d.nama_lengkap, 2, 150)
+        && d.peran in ['PETUGAS_DROPOFF', 'KURIR_B3', 'TEKNISI_BONGKAR', 'AUDITOR_KLH']
+        && isNonEmptyStr(d.no_sertifikat, 3, 50);
+    }
+
+    function isValidTitikDropoff(d) {
+      return d.keys().hasAll(['id_titik', 'id_petugas_pj', 'nama_lokasi', 'kota', 'alamat', 'kapasitas_maks_kg', 'beban_saat_ini_kg', 'status'])
+        && d.keys().hasOnly(['id_titik', 'id_petugas_pj', 'nama_lokasi', 'kota', 'alamat', 'kapasitas_maks_kg', 'beban_saat_ini_kg', 'status'])
+        && isValidId(d.id_titik)
+        && isValidId(d.id_petugas_pj)
+        && isNonEmptyStr(d.nama_lokasi, 2, 150)
+        && isNonEmptyStr(d.kota, 2, 100)
+        && isNonEmptyStr(d.alamat, 3, 500)
+        && (d.kapasitas_maks_kg is int || d.kapasitas_maks_kg is float)
+        && d.kapasitas_maks_kg > 0
+        && (d.beban_saat_ini_kg is int || d.beban_saat_ini_kg is float)
+        && d.beban_saat_ini_kg >= 0
+        && d.status in ['AKTIF', 'PENUH', 'PEMELIHARAAN'];
+    }
+
+    function isValidFasilitasDaurUlang(d) {
+      return d.keys().hasAll(['id_fasilitas', 'nama_perusahaan', 'no_izin_b3_klh', 'tgl_kadaluarsa_izin', 'jenis_fasilitas', 'status_kepatuhan'])
+        && d.keys().hasOnly(['id_fasilitas', 'nama_perusahaan', 'no_izin_b3_klh', 'tgl_kadaluarsa_izin', 'jenis_fasilitas', 'status_kepatuhan'])
+        && isValidId(d.id_fasilitas)
+        && isNonEmptyStr(d.nama_perusahaan, 2, 150)
+        && isNonEmptyStr(d.no_izin_b3_klh, 3, 60)
+        && isNonEmptyStr(d.tgl_kadaluarsa_izin, 4, 20)
+        && d.jenis_fasilitas in ['PEMBONGKARAN', 'SMELTER', 'PEMROSESAN_B3']
+        && d.status_kepatuhan in ['PATUH', 'PERINGATAN', 'DICABUT'];
+    }
+
+    function isValidKategoriEwaste(d) {
+      return d.keys().hasAll(['id_kategori', 'kode_limbah_b3', 'nama_kategori', 'kandungan_beracun', 'poin_per_kg', 'hemat_co2_per_kg'])
+        && d.keys().hasOnly(['id_kategori', 'kode_limbah_b3', 'nama_kategori', 'kandungan_beracun', 'poin_per_kg', 'hemat_co2_per_kg'])
+        && isValidId(d.id_kategori)
+        && isNonEmptyStr(d.kode_limbah_b3, 2, 40)
+        && isNonEmptyStr(d.nama_kategori, 2, 150)
+        && isNonEmptyStr(d.kandungan_beracun, 2, 500)
+        && d.poin_per_kg is int
+        && d.poin_per_kg >= 0
+        && d.poin_per_kg <= 10000
+        && (d.hemat_co2_per_kg is int || d.hemat_co2_per_kg is float)
+        && d.hemat_co2_per_kg >= 0;
+    }
+
+    function isValidTransaksiSetoran(d) {
+      return d.keys().hasAll(['id_setoran', 'kode_setoran', 'owner_uid', 'id_masyarakat', 'nama_penyetor', 'id_titik', 'waktu_setor', 'total_berat_kg', 'total_poin_didapat', 'status', 'created_at'])
+        && d.keys().hasOnly(['id_setoran', 'kode_setoran', 'owner_uid', 'id_masyarakat', 'nama_penyetor', 'id_titik', 'id_petugas_verifikator', 'waktu_setor', 'total_berat_kg', 'total_poin_didapat', 'status', 'catatan_kondisi', 'created_at'])
+        && isValidId(d.id_setoran)
+        && isNonEmptyStr(d.kode_setoran, 3, 40)
+        && isValidId(d.owner_uid)
+        && isValidId(d.id_masyarakat)
+        && isNonEmptyStr(d.nama_penyetor, 2, 150)
+        && isValidId(d.id_titik)
+        && isOptionalStr(d, 'id_petugas_verifikator', 64)
+        && isNonEmptyStr(d.waktu_setor, 4, 40)
+        && (d.total_berat_kg is int || d.total_berat_kg is float)
+        && d.total_berat_kg > 0
+        && d.total_berat_kg <= 100000
+        && d.total_poin_didapat is int
+        && d.total_poin_didapat >= 0
+        && d.total_poin_didapat <= 10000000
+        && d.status in ['MENUNGGU', 'TERVERIFIKASI', 'DITOLAK']
+        && isOptionalStr(d, 'catatan_kondisi', 500)
+        && d.created_at is timestamp;
+    }
+
+    function isValidDetailSetoran(d) {
+      return d.keys().hasAll(['id_detail_setoran', 'id_setoran', 'id_kategori', 'deskripsi_perangkat', 'jumlah_unit', 'berat_kg', 'konfirmasi_hapus_data'])
+        && d.keys().hasOnly(['id_detail_setoran', 'id_setoran', 'id_kategori', 'deskripsi_perangkat', 'jumlah_unit', 'berat_kg', 'konfirmasi_hapus_data'])
+        && isValidId(d.id_detail_setoran)
+        && isValidId(d.id_setoran)
+        && isValidId(d.id_kategori)
+        && isNonEmptyStr(d.deskripsi_perangkat, 2, 255)
+        && d.jumlah_unit is int
+        && d.jumlah_unit >= 1
+        && d.jumlah_unit <= 10000
+        && (d.berat_kg is int || d.berat_kg is float)
+        && d.berat_kg > 0
+        && d.berat_kg <= 100000
+        && d.konfirmasi_hapus_data is bool;
+    }
+
+    function isValidManifestPengangkutan(d) {
+      return d.keys().hasAll(['id_manifest', 'kode_manifest', 'id_titik_asal', 'id_fasilitas_tujuan', 'id_kurir', 'waktu_berangkat', 'berat_kirim_kg', 'status_manifest', 'is_public_tracking'])
+        && d.keys().hasOnly(['id_manifest', 'kode_manifest', 'id_titik_asal', 'id_fasilitas_tujuan', 'id_kurir', 'waktu_berangkat', 'waktu_tiba', 'berat_kirim_kg', 'berat_terima_kg', 'status_manifest', 'is_public_tracking'])
+        && isValidId(d.id_manifest)
+        && isNonEmptyStr(d.kode_manifest, 3, 50)
+        && isValidId(d.id_titik_asal)
+        && isValidId(d.id_fasilitas_tujuan)
+        && isValidId(d.id_kurir)
+        && isNonEmptyStr(d.waktu_berangkat, 4, 40)
+        && isOptionalStr(d, 'waktu_tiba', 40)
+        && (d.berat_kirim_kg is int || d.berat_kirim_kg is float)
+        && d.berat_kirim_kg > 0
+        && d.berat_kirim_kg <= 100000
+        && (!('berat_terima_kg' in d) || d.berat_terima_kg == null || ((d.berat_terima_kg is int || d.berat_terima_kg is float) && d.berat_terima_kg >= 0 && d.berat_terima_kg <= 100000))
+        && d.status_manifest in ['DALAM_PERJALANAN', 'DITERIMA_SESUAI', 'SELISIH_BERAT']
+        && d.is_public_tracking is bool;
+    }
+
+    function isValidDetailManifest(d) {
+      return d.keys().hasAll(['id_detail_manifest', 'id_manifest', 'id_kategori', 'kode_wadah_segel', 'berat_kg'])
+        && d.keys().hasOnly(['id_detail_manifest', 'id_manifest', 'id_kategori', 'kode_wadah_segel', 'berat_kg'])
+        && isValidId(d.id_detail_manifest)
+        && isValidId(d.id_manifest)
+        && isValidId(d.id_kategori)
+        && isNonEmptyStr(d.kode_wadah_segel, 2, 60)
+        && (d.berat_kg is int || d.berat_kg is float)
+        && d.berat_kg > 0
+        && d.berat_kg <= 100000;
+    }
+
+    function isValidBatchPembongkaran(d) {
+      return d.keys().hasAll(['id_batch', 'kode_batch', 'id_manifest', 'id_fasilitas', 'id_teknisi', 'tgl_proses', 'berat_masuk_kg', 'logam_pulih_kg', 'residu_b3_kg'])
+        && d.keys().hasOnly(['id_batch', 'kode_batch', 'id_manifest', 'id_fasilitas', 'id_teknisi', 'tgl_proses', 'berat_masuk_kg', 'logam_pulih_kg', 'residu_b3_kg', 'catatan'])
+        && isValidId(d.id_batch)
+        && isNonEmptyStr(d.kode_batch, 3, 50)
+        && isValidId(d.id_manifest)
+        && isValidId(d.id_fasilitas)
+        && isValidId(d.id_teknisi)
+        && isNonEmptyStr(d.tgl_proses, 4, 20)
+        && (d.berat_masuk_kg is int || d.berat_masuk_kg is float) && d.berat_masuk_kg > 0
+        && (d.logam_pulih_kg is int || d.logam_pulih_kg is float) && d.logam_pulih_kg >= 0
+        && (d.residu_b3_kg is int || d.residu_b3_kg is float) && d.residu_b3_kg >= 0
+        && isOptionalStr(d, 'catatan', 500);
+    }
+
+    function isValidAuditKepatuhan(d) {
+      return d.keys().hasAll(['id_audit', 'id_fasilitas', 'id_auditor', 'tgl_audit', 'lolos_uji_emisi_udara', 'lolos_uji_tanah_air', 'hasil_audit'])
+        && d.keys().hasOnly(['id_audit', 'id_fasilitas', 'id_auditor', 'tgl_audit', 'lolos_uji_emisi_udara', 'lolos_uji_tanah_air', 'hasil_audit', 'catatan'])
+        && isValidId(d.id_audit)
+        && isValidId(d.id_fasilitas)
+        && isValidId(d.id_auditor)
+        && isNonEmptyStr(d.tgl_audit, 4, 20)
+        && d.lolos_uji_emisi_udara is bool
+        && d.lolos_uji_tanah_air is bool
+        && d.hasil_audit in ['MEMENUHI_SYARAT', 'PERINGATAN', 'TIDAK_PATUH']
+        && isOptionalStr(d, 'catatan', 500);
+    }
+
+    function isValidPenukaranPoin(d) {
+      return d.keys().hasAll(['id_penukaran', 'owner_uid', 'id_masyarakat', 'nama_hadiah', 'poin_terpakai', 'waktu_tukar', 'status'])
+        && d.keys().hasOnly(['id_penukaran', 'owner_uid', 'id_masyarakat', 'nama_hadiah', 'poin_terpakai', 'waktu_tukar', 'status'])
+        && isValidId(d.id_penukaran)
+        && isValidId(d.owner_uid)
+        && isValidId(d.id_masyarakat)
+        && isNonEmptyStr(d.nama_hadiah, 2, 150)
+        && d.poin_terpakai is int
+        && d.poin_terpakai > 0
+        && d.poin_terpakai <= 10000000
+        && isNonEmptyStr(d.waktu_tukar, 4, 40)
+        && d.status in ['DIPROSES', 'SELESAI'];
+    }
+
+    // ── Collection Rules ──────────────────────────────────────────
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming());
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /app_meta/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if false;
+      allow create, update: if isValidId(docId) && isAdmin() && isValidAppMetaSeed(incoming());
+      allow delete: if false;
+    }
+
+    match /masyarakat/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedInVerified()
+        && isValidId(userId)
+        && isValidMasyarakat(incoming())
+        && incoming().owner_uid == request.auth.uid
+        && incoming().id_masyarakat == userId
+        && (isOwner(userId) || isAdmin())
+        && (isAdmin() || incoming().saldo_poin == 0);
+      allow update: if isSignedInVerified()
+        && isValidId(userId)
+        && isValidMasyarakat(incoming())
+        && incoming().owner_uid == existing().owner_uid
+        && incoming().id_masyarakat == existing().id_masyarakat
+        && incoming().email == existing().email
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['nama_lengkap', 'no_telepon'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['saldo_poin']) && incoming().saldo_poin < existing().saldo_poin)
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /petugas_operator/{petugasId} {
+      allow get: if isValidId(petugasId) && isSignedInVerified();
+      allow list: if isSignedInVerified();
+      allow create, update: if isValidId(petugasId) && isAdmin() && isValidPetugasOperator(incoming());
+      allow delete: if isValidId(petugasId) && isAdmin();
+    }
+
+    match /titik_dropoff/{titikId} {
+      allow get: if isValidId(titikId) && isSignedInVerified();
+      allow list: if isSignedInVerified();
+      allow create, update: if isValidId(titikId) && isAdmin() && isValidTitikDropoff(incoming());
+      allow delete: if isValidId(titikId) && isAdmin();
+    }
+
+    match /fasilitas_daur_ulang/{fasilitasId} {
+      allow get: if isValidId(fasilitasId) && isSignedInVerified();
+      allow list: if isSignedInVerified();
+      allow create, update: if isValidId(fasilitasId) && isAdmin() && isValidFasilitasDaurUlang(incoming());
+      allow delete: if isValidId(fasilitasId) && isAdmin();
+    }
+
+    match /kategori_ewaste/{kategoriId} {
+      allow get: if isValidId(kategoriId) && isSignedInVerified();
+      allow list: if isSignedInVerified();
+      allow create, update: if isValidId(kategoriId) && isAdmin() && isValidKategoriEwaste(incoming());
+      allow delete: if isValidId(kategoriId) && isAdmin();
+    }
+
+    match /transaksi_setoran/{setoranId} {
+      allow get: if isValidId(setoranId) && isSignedInVerified() && (existing().owner_uid == request.auth.uid || isAdmin());
+      allow list: if isSignedInVerified() && (existing().owner_uid == request.auth.uid || isAdmin());
+      allow create: if isSignedInVerified()
+        && isValidId(setoranId)
+        && isValidTransaksiSetoran(incoming())
+        && incoming().owner_uid == request.auth.uid
+        && incoming().id_setoran == setoranId
+        && incoming().created_at == request.time
+        && (isAdmin() || (incoming().status == 'MENUNGGU' && (!('id_petugas_verifikator' in incoming()) || incoming().id_petugas_verifikator == null)))
+        && exists(/databases/$(database)/documents/titik_dropoff/$(incoming().id_titik));
+      allow update: if isSignedInVerified()
+        && isValidId(setoranId)
+        && isValidTransaksiSetoran(incoming())
+        && isAdmin()
+        && incoming().owner_uid == existing().owner_uid
+        && incoming().id_setoran == existing().id_setoran
+        && incoming().created_at == existing().created_at
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'id_petugas_verifikator', 'total_berat_kg', 'total_poin_didapat', 'catatan_kondisi']);
+      allow delete: if isValidId(setoranId) && isAdmin();
+
+      match /detail_setoran/{detailId} {
+        allow get: if isValidId(detailId) && isValidId(setoranId) && isSignedInVerified() && (
+          isAdmin() || get(/databases/$(database)/documents/transaksi_setoran/$(setoranId)).data.owner_uid == request.auth.uid
+        );
+        allow list: if isValidId(setoranId) && isSignedInVerified() && (
+          isAdmin() || get(/databases/$(database)/documents/transaksi_setoran/$(setoranId)).data.owner_uid == request.auth.uid
+        );
+        allow create: if isSignedInVerified()
+          && isValidId(setoranId)
+          && isValidId(detailId)
+          && isValidDetailSetoran(incoming())
+          && incoming().id_setoran == setoranId
+          && incoming().id_detail_setoran == detailId
+          && (
+            isAdmin() ||
+            getAfter(/databases/$(database)/documents/transaksi_setoran/$(setoranId)).data.owner_uid == request.auth.uid
+          );
+        allow update, delete: if isValidId(setoranId) && isValidId(detailId) && isAdmin();
+      }
+    }
+
+    match /manifest_pengangkutan/{manifestId} {
+      allow get: if isValidId(manifestId) && isSignedInVerified() && (existing().is_public_tracking == true || isAdmin());
+      allow list: if isSignedInVerified() && (existing().is_public_tracking == true || isAdmin());
+      allow create: if isValidId(manifestId) && isAdmin() && isValidManifestPengangkutan(incoming()) && incoming().id_manifest == manifestId;
+      allow update: if isValidId(manifestId) && isAdmin() && isValidManifestPengangkutan(incoming())
+        && incoming().id_manifest == existing().id_manifest
+        && incoming().diff(existing()).affectedKeys().hasOnly(['waktu_tiba', 'berat_terima_kg', 'status_manifest', 'is_public_tracking']);
+      allow delete: if isValidId(manifestId) && isAdmin();
+
+      match /detail_manifest/{detailId} {
+        allow get: if isValidId(manifestId) && isValidId(detailId) && isSignedInVerified() && (
+          isAdmin() || get(/databases/$(database)/documents/manifest_pengangkutan/$(manifestId)).data.is_public_tracking == true
+        );
+        allow list: if isValidId(manifestId) && isSignedInVerified() && (
+          isAdmin() || get(/databases/$(database)/documents/manifest_pengangkutan/$(manifestId)).data.is_public_tracking == true
+        );
+        allow create: if isValidId(manifestId) && isValidId(detailId) && isAdmin() && isValidDetailManifest(incoming())
+          && incoming().id_manifest == manifestId
+          && incoming().id_detail_manifest == detailId
+          && existsAfter(/databases/$(database)/documents/manifest_pengangkutan/$(manifestId));
+        allow update, delete: if isValidId(manifestId) && isValidId(detailId) && isAdmin();
+      }
+    }
+
+    match /batch_pembongkaran/{batchId} {
+      allow get: if isValidId(batchId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(batchId) && isAdmin() && isValidBatchPembongkaran(incoming()) && incoming().id_batch == batchId;
+      allow delete: if isValidId(batchId) && isAdmin();
+    }
+
+    match /audit_kepatuhan/{auditId} {
+      allow get: if isValidId(auditId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(auditId) && isAdmin() && isValidAuditKepatuhan(incoming()) && incoming().id_audit == auditId;
+      allow delete: if isValidId(auditId) && isAdmin();
+    }
+
+    match /penukaran_poin/{penukaranId} {
+      allow get: if isValidId(penukaranId) && isSignedInVerified() && (existing().owner_uid == request.auth.uid || isAdmin());
+      allow list: if isSignedInVerified() && (existing().owner_uid == request.auth.uid || isAdmin());
+      allow create: if isSignedInVerified()
+        && isValidId(penukaranId)
+        && isValidPenukaranPoin(incoming())
+        && incoming().owner_uid == request.auth.uid
+        && incoming().id_penukaran == penukaranId
+        && (isAdmin() || incoming().status == 'DIPROSES');
+      allow update: if isSignedInVerified()
+        && isValidId(penukaranId)
+        && isValidPenukaranPoin(incoming())
+        && isAdmin()
+        && incoming().owner_uid == existing().owner_uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(penukaranId) && isAdmin();
+    }
+  }
+}

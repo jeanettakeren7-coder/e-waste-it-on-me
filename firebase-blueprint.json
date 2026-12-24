@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "Masyarakat": {
+      "title": "MASYARAKAT",
+      "description": "Profil dan saldo poin hadiah warga penyetor limbah elektronik (PII terisolasi).",
+      "type": "object",
+      "properties": {
+        "id_masyarakat": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_lengkap": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "no_telepon": { "type": "string", "maxLength": 25 },
+        "saldo_poin": { "type": "integer" }
+      },
+      "required": ["id_masyarakat", "owner_uid", "nama_lengkap", "email", "saldo_poin"]
+    },
+    "PetugasOperator": {
+      "title": "PETUGAS_OPERATOR",
+      "description": "Staf operasional dan personil bersertifikat.",
+      "type": "object",
+      "properties": {
+        "id_petugas": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_lengkap": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "peran": { "type": "string", "enum": ["PETUGAS_DROPOFF", "KURIR_B3", "TEKNISI_BONGKAR", "AUDITOR_KLH"], "maxLength": 30 },
+        "no_sertifikat": { "type": "string", "minLength": 3, "maxLength": 50 }
+      },
+      "required": ["id_petugas", "nama_lengkap", "peran", "no_sertifikat"]
+    },
+    "TitikDropoff": {
+      "title": "TITIK_DROPOFF",
+      "description": "Lokasi penyerahan e-waste warga beserta batas kapasitas dan beban saat ini.",
+      "type": "object",
+      "properties": {
+        "id_titik": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_petugas_pj": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_lokasi": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "kota": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "alamat": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "kapasitas_maks_kg": { "type": "number" },
+        "beban_saat_ini_kg": { "type": "number" },
+        "status": { "type": "string", "enum": ["AKTIF", "PENUH", "PEMELIHARAAN"], "maxLength": 20 }
+      },
+      "required": ["id_titik", "id_petugas_pj", "nama_lokasi", "kota", "alamat", "kapasitas_maks_kg", "beban_saat_ini_kg", "status"]
+    },
+    "FasilitasDaurUlang": {
+      "title": "FASILITAS_DAUR_ULANG",
+      "description": "Fasilitas pengolahan, pembongkaran, atau peleburan limbah elektronik.",
+      "type": "object",
+      "properties": {
+        "id_fasilitas": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_perusahaan": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "no_izin_b3_klh": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "tgl_kadaluarsa_izin": { "type": "string", "maxLength": 20 },
+        "jenis_fasilitas": { "type": "string", "enum": ["PEMBONGKARAN", "SMELTER", "PEMROSESAN_B3"], "maxLength": 30 },
+        "status_kepatuhan": { "type": "string", "enum": ["PATUH", "PERINGATAN", "DICABUT"], "maxLength": 25 }
+      },
+      "required": ["id_fasilitas", "nama_perusahaan", "no_izin_b3_klh", "tgl_kadaluarsa_izin", "jenis_fasilitas", "status_kepatuhan"]
+    },
+    "KategoriEwaste": {
+      "title": "KATEGORI_EWASTE",
+      "description": "Klasifikasi induk jenis limbah elektronik merujuk kode limbah B3.",
+      "type": "object",
+      "properties": {
+        "id_kategori": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode_limbah_b3": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "nama_kategori": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "kandungan_beracun": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "poin_per_kg": { "type": "integer" },
+        "hemat_co2_per_kg": { "type": "number" }
+      },
+      "required": ["id_kategori", "kode_limbah_b3", "nama_kategori", "kandungan_beracun", "poin_per_kg", "hemat_co2_per_kg"]
+    },
+    "TransaksiSetoran": {
+      "title": "TRANSAKSI_SETORAN",
+      "description": "Transaksi penyerahan limbah elektronik oleh warga di titik drop-off.",
+      "type": "object",
+      "properties": {
+        "id_setoran": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode_setoran": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_masyarakat": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_penyetor": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "id_titik": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_petugas_verifikator": { "type": "string", "maxLength": 64 },
+        "waktu_setor": { "type": "string", "maxLength": 40 },
+        "total_berat_kg": { "type": "number" },
+        "total_poin_didapat": { "type": "integer" },
+        "status": { "type": "string", "enum": ["MENUNGGU", "TERVERIFIKASI", "DITOLAK"], "maxLength": 20 },
+        "catatan_kondisi": { "type": "string", "maxLength": 500 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id_setoran", "kode_setoran", "owner_uid", "id_masyarakat", "nama_penyetor", "id_titik", "waktu_setor", "total_berat_kg", "total_poin_didapat", "status", "created_at"]
+    },
+    "DetailSetoran": {
+      "title": "DETAIL_SETORAN",
+      "description": "Rincian perangkat limbah elektronik per transaksi setoran.",
+      "type": "object",
+      "properties": {
+        "id_detail_setoran": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_setoran": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_kategori": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deskripsi_perangkat": { "type": "string", "minLength": 2, "maxLength": 255 },
+        "jumlah_unit": { "type": "integer" },
+        "berat_kg": { "type": "number" },
+        "konfirmasi_hapus_data": { "type": "boolean" }
+      },
+      "required": ["id_detail_setoran", "id_setoran", "id_kategori", "deskripsi_perangkat", "jumlah_unit", "berat_kg", "konfirmasi_hapus_data"]
+    },
+    "ManifestPengangkutan": {
+      "title": "MANIFEST_PENGANGKUTAN",
+      "description": "Pelacakan pengiriman limbah berbahaya dari titik drop-off ke fasilitas daur ulang.",
+      "type": "object",
+      "properties": {
+        "id_manifest": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode_manifest": { "type": "string", "minLength": 3, "maxLength": 50 },
+        "id_titik_asal": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_fasilitas_tujuan": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_kurir": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "waktu_berangkat": { "type": "string", "maxLength": 40 },
+        "waktu_tiba": { "type": "string", "maxLength": 40 },
+        "berat_kirim_kg": { "type": "number" },
+        "berat_terima_kg": { "type": "number" },
+        "status_manifest": { "type": "string", "enum": ["DALAM_PERJALANAN", "DITERIMA_SESUAI", "SELISIH_BERAT"], "maxLength": 30 },
+        "is_public_tracking": { "type": "boolean" }
+      },
+      "required": ["id_manifest", "kode_manifest", "id_titik_asal", "id_fasilitas_tujuan", "id_kurir", "waktu_berangkat", "berat_kirim_kg", "status_manifest", "is_public_tracking"]
+    },
+    "DetailManifest": {
+      "title": "DETAIL_MANIFEST",
+      "description": "Rincian kategori e-waste dan kode wadah segel dalam setiap manifest.",
+      "type": "object",
+      "properties": {
+        "id_detail_manifest": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_manifest": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_kategori": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode_wadah_segel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "berat_kg": { "type": "number" }
+      },
+      "required": ["id_detail_manifest", "id_manifest", "id_kategori", "kode_wadah_segel", "berat_kg"]
+    },
+    "BatchPembongkaran": {
+      "title": "BATCH_PEMBONGKARAN",
+      "description": "Proses pembongkaran dan pemulihan material per batch di fasilitas daur ulang.",
+      "type": "object",
+      "properties": {
+        "id_batch": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode_batch": { "type": "string", "minLength": 3, "maxLength": 50 },
+        "id_manifest": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_fasilitas": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_teknisi": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tgl_proses": { "type": "string", "maxLength": 20 },
+        "berat_masuk_kg": { "type": "number" },
+        "logam_pulih_kg": { "type": "number" },
+        "residu_b3_kg": { "type": "number" },
+        "catatan": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id_batch", "kode_batch", "id_manifest", "id_fasilitas", "id_teknisi", "tgl_proses", "berat_masuk_kg", "logam_pulih_kg", "residu_b3_kg"]
+    },
+    "AuditKepatuhan": {
+      "title": "AUDIT_KEPATUHAN",
+      "description": "Inspeksi kepatuhan lingkungan dan regulasi di fasilitas daur ulang.",
+      "type": "object",
+      "properties": {
+        "id_audit": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_fasilitas": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_auditor": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tgl_audit": { "type": "string", "maxLength": 20 },
+        "lolos_uji_emisi_udara": { "type": "boolean" },
+        "lolos_uji_tanah_air": { "type": "boolean" },
+        "hasil_audit": { "type": "string", "enum": ["MEMENUHI_SYARAT", "PERINGATAN", "TIDAK_PATUH"], "maxLength": 25 },
+        "catatan": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id_audit", "id_fasilitas", "id_auditor", "tgl_audit", "lolos_uji_emisi_udara", "lolos_uji_tanah_air", "hasil_audit"]
+    },
+    "PenukaranPoin": {
+      "title": "PENUKARAN_POIN",
+      "description": "Riwayat penukaran poin reward oleh warga.",
+      "type": "object",
+      "properties": {
+        "id_penukaran": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id_masyarakat": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_hadiah": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "poin_terpakai": { "type": "integer" },
+        "waktu_tukar": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["DIPROSES", "SELESAI"], "maxLength": 20 }
+      },
+      "required": ["id_penukaran", "owner_uid", "id_masyarakat", "nama_hadiah", "poin_terpakai", "waktu_tukar", "status"]
+    },
+    "AdminRecord": {
+      "title": "ADMINS",
+      "description": "Registri admin operasional untuk RBAC Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "OPERATOR"], "maxLength": 30 }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "AppMetaSeed": {
+      "title": "APP_META",
+      "description": "Penanda agar inisialisasi data contoh hanya berjalan satu kali.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seeded_by": { "type": "string", "maxLength": 128 },
+        "seeded_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["seeded", "seeded_by", "seeded_at"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Daftar UID admin terverifikasi."
+    },
+    "/app_meta/{docId}": {
+      "schema": { "$ref": "#/entities/AppMetaSeed" },
+      "description": "Metadata status seed data contoh."
+    },
+    "/masyarakat/{userId}": {
+      "schema": { "$ref": "#/entities/Masyarakat" },
+      "description": "Data profil dan saldo poin warga (PII terisolasi)."
+    },
+    "/petugas_operator/{petugasId}": {
+      "schema": { "$ref": "#/entities/PetugasOperator" },
+      "description": "Direktori staf operasional bersertifikat."
+    },
+    "/titik_dropoff/{titikId}": {
+      "schema": { "$ref": "#/entities/TitikDropoff" },
+      "description": "Titik penyerahan limbah elektronik dan kapasitasnya."
+    },
+    "/fasilitas_daur_ulang/{fasilitasId}": {
+      "schema": { "$ref": "#/entities/FasilitasDaurUlang" },
+      "description": "Daftar fasilitas daur ulang dan status izin B3."
+    },
+    "/kategori_ewaste/{kategoriId}": {
+      "schema": { "$ref": "#/entities/KategoriEwaste" },
+      "description": "Katalog kode limbah B3, poin per kg, dan faktor hemat CO2."
+    },
+    "/transaksi_setoran/{setoranId}": {
+      "schema": { "$ref": "#/entities/TransaksiSetoran" },
+      "description": "Transaksi setoran e-waste milik warga."
+    },
+    "/transaksi_setoran/{setoranId}/detail_setoran/{detailId}": {
+      "schema": { "$ref": "#/entities/DetailSetoran" },
+      "description": "Rincian perangkat pada satu transaksi setoran."
+    },
+    "/manifest_pengangkutan/{manifestId}": {
+      "schema": { "$ref": "#/entities/ManifestPengangkutan" },
+      "description": "Manifest pengiriman limbah berbahaya antar lokasi."
+    },
+    "/manifest_pengangkutan/{manifestId}/detail_manifest/{detailId}": {
+      "schema": { "$ref": "#/entities/DetailManifest" },
+      "description": "Rincian kategori limbah dan segel wadah dalam manifest."
+    },
+    "/batch_pembongkaran/{batchId}": {
+      "schema": { "$ref": "#/entities/BatchPembongkaran" },
+      "description": "Catatan batch pembongkaran dan pemulihan logam."
+    },
+    "/audit_kepatuhan/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditKepatuhan" },
+      "description": "Catatan audit kepatuhan emisi udara serta uji tanah/air."
+    },
+    "/penukaran_poin/{penukaranId}": {
+      "schema": { "$ref": "#/entities/PenukaranPoin" },
+      "description": "Riwayat penukaran poin reward warga."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "E-Waste It On Me",
+  "description": "Sistem pengelolaan limbah elektronik terintegrasi berbasis 12 entitas database: setoran warga, titik drop-off, manifest pengangkutan B3, fasilitas daur ulang, audit kepatuhan, dan penukaran poin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
